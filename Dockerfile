@@ -1,5 +1,8 @@
 FROM python:3.12
 
+# Install ffmpeg for pydub audio processing (slowing down the audio)
+RUN apt-get update && apt-get install -y ffmpeg
+
 ENV HF_HOME=huggingface
 
 COPY requirements.txt .
