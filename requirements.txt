@@ -4,3 +4,4 @@ fastapi
 scipy
 transformers
 uvicorn[standard]
+pydub
