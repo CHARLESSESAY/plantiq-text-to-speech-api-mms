@@ -21,7 +21,7 @@ class SynthesizeRequest(pydantic.BaseModel):
 	text: str
 
 class SynthesizeResponse(fastapi.Response):
-	media_type = 'audio/mpeg' # Changed to MP3 for faster loading over slow networks
+	media_type = 'audio/mpeg' 
 
 
 app = fastapi.FastAPI()
@@ -35,23 +35,24 @@ async def synthesize(request: SynthesizeRequest) -> SynthesizeResponse:
 	with torch.no_grad():
 		output = model(**inputs).waveform
 
-	# 1. Convert the raw PyTorch tensor to a WAV byte stream in memory
 	with io.BytesIO() as wav_buffer:
 		scipy.io.wavfile.write(wav_buffer, rate=model.config.sampling_rate, data=output.float().numpy().T)
 		wav_buffer.seek(0)
 		
-		# 2. Load the WAV audio using pydub
 		audio = AudioSegment.from_wav(wav_buffer)
 
-	# 3. Slow down the audio to 0.85x speed (makes it sound more natural)
-	# Note: You can change 0.85 to 0.8 for slower, or 0.9 for faster.
+	# 1. Slow down the audio
 	slowed_audio = audio._spawn(audio.raw_data, overrides={
 		"frame_rate": int(audio.frame_rate * 0.85)
 	}).set_frame_rate(audio.frame_rate)
 
-	# 4. Export as MP3 to save bandwidth for village networks
+	# 2. FIX: Add 200ms of silence to the end so it doesn't clip the final word
+	silence = AudioSegment.silent(duration=200)
+	final_audio = slowed_audio + silence
+
+	# 3. Export as MP3
 	with io.BytesIO() as mp3_buffer:
-		slowed_audio.export(mp3_buffer, format="mp3", bitrate="64k")
+		final_audio.export(mp3_buffer, format="mp3", bitrate="64k")
 		mp3_buffer.seek(0)
 		
 		return SynthesizeResponse(content=mp3_buffer.getvalue())
